@@ -19,6 +19,7 @@
   .shop{display:grid;grid-template-columns:1fr 1fr;gap:6px;text-align:left}
   .item{border:1px solid #cdb27a;border-radius:8px;padding:6px 8px;font-size:14px}
   .item button{padding:3px 10px;margin:2px 0 0}
+  #viewbtn{position:absolute;left:8px;bottom:8px;padding:6px 14px;font-size:14px;display:none}
   #recall{position:absolute;left:8px;bottom:52px;padding:6px 14px;font-size:14px;display:none}
   #mute,#full{position:absolute;bottom:6px;padding:4px 10px;font-size:13px;opacity:.85}
   #mute{right:6px} #full{right:170px}
@@ -27,6 +28,7 @@
 <body>
 <div id="wrap">
   <canvas id="c" width="960" height="600"></canvas>
+  <button id="viewbtn">🗺 집 전체 보기 (V)</button>
   <button id="recall">↩ 함정 전부 회수 (T)</button>
   <button id="full">⛶ 전체화면</button>
   <button id="mute">🔇 소리 꺼짐 (M)</button>
@@ -38,11 +40,11 @@
 let W = 960, H = 600;
 const cv = document.getElementById("c"), g = cv.getContext("2d");
 const ov = document.getElementById("ov");
-function resize() { W = cv.width = window.innerWidth; H = cv.height = window.innerHeight; F = H * 1.14; camDirty = true; }
+function resize() { W = cv.width = window.innerWidth; H = cv.height = window.innerHeight; F = H * 1.14; camDirty = true; mapDirty = true; }
 document.getElementById("full").onclick = e => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); e.target.blur(); };
 
 /* ================= 집 구조 (평면 x, z 를 player.x, player.y 로 씀) ================= */
-const EYE = 60, CEIL = 100, WALLH = 56, NEAR = 4; let F = 686, camDirty = true;
+const EYE = 60, CEIL = 100, WALLH = 56, NEAR = 4; let F = 686, camDirty = true, viewMap = false, mapDirty = true;
 resize(); addEventListener("resize", resize);
 // ===== 큰 집: 방 12개(4칸 x 3줄), 문은 방 벽 가운데. 길 표시는 없음 =====
 const HW = 1760, HH = 1080, CW = 440, CH = 360, COLS = 4, ROWS = 3, DG = 45;
@@ -254,8 +256,8 @@ const hyp = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 function unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
 function newGame() {
-  stage = 1; coins = 30; seen = {};
-  inv = {}; ORDER.forEach(k => inv[k] = 0); inv.marble = 3; inv.tack = 3; inv.paint = 2;
+  stage = 1; coins = 120; seen = {};
+  inv = {}; ORDER.forEach(k => inv[k] = 0); inv.marble = 12; inv.tack = 12; inv.paint = 8; inv.glue = 5; inv.iron = 5; inv.bulb = 3;
   placed = []; sel = "marble"; wave = null; startPrep(false);
 }
 // 도둑 성격 (④): 속도·체력·눈치(함정 알아채기)·조심성(함정 있는 방 피하기)
@@ -267,7 +269,7 @@ const TT = {
   boss:   {n:"두목",         img:"boss",   hpm:2.2,  spm:.85,  eye:.35, caut:.4,  beta:.85, scl:1,    coin:40}
 };
 function genWave() {
-  const list = [], n = 2 + stage, keys = ["normal","fast","careful","tough"], wt = [.2,.3,.28,.22];
+  const list = [], n = 1 + stage, keys = ["normal","fast","careful","tough"], wt = [.2,.3,.28,.22];
   for (let i = 0; i < n; i++) { let r = Math.random(), k = 0; while (k < 3 && r > wt[k]) { r -= wt[k]; k++; } list.push(keys[k]); }
   if (stage >= 2) list[list.length - 1] = "boss";
   return {list, ev: stage >= 2 && Math.random() < .75};
@@ -286,14 +288,14 @@ function startPrep(keep) {
   if (!inv[sel]) sel = ORDER.find(k => inv[k] > 0) || sel;
 }
 function mkThief(key) {
-  const T = TT[key], hp = (35 + 18 * stage) * T.hpm, sp = (50 + 5 * stage) * T.spm;
+  const T = TT[key], hp = (18 + 10 * stage) * T.hpm, sp = (50 + 5 * stage) * T.spm;
   return {img:T.img, name:T.n, size:(key === "boss" ? 100 : 80) * (key === "boss" ? 1 : T.scl), scl:T.scl, hp, sp, hostile:true, fail:true, coin:T.coin,
     eye:Math.min(.8, T.eye + .03 * stage), caut:T.caut, beta:T.beta};
 }
 function startRaid() {
   snap = { coins, inv: {...inv}, placed: placed.map(p => ({k:p.k, x:p.x, y:p.y, left:p.left})), wave };
   phase = "raid"; t0 = 0; spawnQ = []; blackout = 0; nextEv = 16 + Math.random() * 10;
-  const hp = 35 + 18 * stage, sp = 50 + 5 * stage;
+  const hp = 18 + 10 * stage, sp = 50 + 5 * stage;
   wave.list.forEach((k, i) => spawnQ.push({at: 1.5 + i * 3.2, k: mkThief(k)}));
   if (wave.ev) {
     const kinds = [
@@ -380,6 +382,7 @@ addEventListener("keydown", e => {
   if (["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k)) e.preventDefault();
   keys[k] = true;
   if (k === "m") toggleSound();
+  if (k === "v" && (phase === "prep" || phase === "raid")) toggleView();
   if (phase === "prep") {
     if (/^[0-9]$/.test(k)) { const i = k === "0" ? 9 : parseInt(k, 10) - 1; if (ORDER[i]) sel = ORDER[i]; }
     if (k === " " || k === "e") placeTrap();
@@ -432,6 +435,7 @@ function recallAll() {
   placed = placed.filter(p => { if (p.busy) return true; inv[p.k]++; back++; return false; });
   if (back) { sfx("set"); fs(back + "개 모두 회수했어요", "#a8d5ae"); } else fs("놓인 함정이 없어요", "#9ad");
 }
+document.getElementById("viewbtn").onclick = e => { toggleView(); e.target.blur(); };
 document.getElementById("recall").onclick = e => { recallAll(); e.target.blur(); };
 function pickUp() {
   const best = nearest(placed.filter(p => !p.busy), 130);
@@ -511,6 +515,7 @@ function update(dt) {
   parts = parts.filter(p => p.t > 0);
   floats.forEach(f => { f.t -= dt; f.wy += 14*dt; }); floats = floats.filter(f => f.t > 0);
   document.getElementById("recall").style.display = phase === "prep" ? "block" : "none";
+  document.getElementById("viewbtn").style.display = (phase === "prep" || phase === "raid") ? "block" : "none";
   if (phase !== "prep" && phase !== "raid") return;
 
   // 이동 (화면 위쪽이 집 안쪽)
@@ -621,7 +626,29 @@ function nextStage() { stage++; wave = null; startPrep(false); }
 
 /* ================= 3D 그리기 (직접 만든 투영) ================= */
 const cam = {x:0, y:EYE, z:0, cy:1, sy:0, cp:1, sp:0};
+const MAPCAM = {};
+function far(x, z, a, b) { return !viewMap && (Math.abs(x - player.x) > a || Math.abs(z - player.y) > b); }
+function fitMap() {
+  // 집 전체가 한 화면에 들어오는 위에서 내려다보는 카메라
+  mapDirty = false;
+  const e = 1.1, tx = HW / 2, tz = HH / 2;
+  cam.cy = 1; cam.sy = 0; cam.cp = Math.cos(-e); cam.sp = Math.sin(-e);
+  const pts = [[0,0,0],[HW,0,0],[HW,0,HH],[0,0,HH],[0,110,HH],[HW,110,HH],[0,60,0],[HW,60,0]];
+  for (let D = 800; D < 9000; D += 25) {
+    cam.x = tx; cam.z = tz - Math.cos(e) * D; cam.y = Math.sin(e) * D;
+    let fit = true;
+    for (const q0 of pts) { const q = tr(q0[0], q0[1], q0[2]); if (q[2] < NEAR) { fit = false; break; }
+      const sx = W/2 + q[0]/q[2]*F, sy = H/2 - q[1]/q[2]*F; if (sx < 14 || sx > W - 14 || sy < 66 || sy > H - 54) { fit = false; break; } }
+    if (fit) break;
+  }
+  Object.assign(MAPCAM, {x:cam.x, y:cam.y, z:cam.z, cy:cam.cy, sy:cam.sy, cp:cam.cp, sp:cam.sp});
+}
+function toggleView() {
+  viewMap = !viewMap; mapDirty = true;
+  document.getElementById("viewbtn").textContent = viewMap ? "🔍 내 캐릭터 따라가기 (V)" : "🗺 집 전체 보기 (V)";
+}
 function setCam() {
+  if (viewMap) { if (mapDirty) fitMap(); Object.assign(cam, MAPCAM); return; }
   // 캐릭터를 화면 가운데에 두고 따라가는 카메라 (집이 움직이는 것처럼 보임)
   const e = 1.0, D = 470;
   cam.cy = 1; cam.sy = 0; cam.cp = Math.cos(-e); cam.sp = Math.sin(-e);
@@ -940,7 +967,7 @@ function drawGlows() {
   RADIOS.forEach(r => L.push([r.x, r.y, 24, r.on > 0 ? 150 : 70, [140,200,255], r.on > 0 ? .34 : .14]));
   g.globalCompositeOperation = "lighter";
   L.forEach(l => {
-    if (Math.abs(l[0] - player.x) > 800 || Math.abs(l[1] - player.y) > 700) return;
+    if (far(l[0], l[1], 800, 700)) return;
     const p = proj(l[0], l[2], l[1]); if (!p) return; const r = l[3] * F / p[2], c = l[4];
     const gr = g.createRadialGradient(p[0], p[1], 0, p[0], p[1], r); gr.addColorStop(0, "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + l[5] + ")"); gr.addColorStop(1, "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0)");
     g.fillStyle = gr; g.fillRect(p[0] - r, p[1] - r, r * 2, r * 2);
@@ -953,10 +980,10 @@ function drawFloor() {
   const TX = 110, TZ = 120;
   for (let tx = 0; tx * TX < HW; tx++) for (let tz = 0; tz * TZ < HH; tz++) {
     const x = tx * TX, z = tz * TZ;
-    if (Math.abs(x + TX / 2 - player.x) > 820 || Math.abs(z + TZ / 2 - player.y) > 720) continue;
+    if (far(x + TX / 2, z + TZ / 2, 820, 720)) continue;
     poly([[x,0,z],[x+TX,0,z],[x+TX,0,z+TZ],[x,0,z+TZ]], col(roomAt(x + 5, z + 5).c, ((tx + tz) & 1) ? 0.92 : 1), null, true);
   }
-  RUGS.forEach(r => { if (Math.abs(r[0] - player.x) > 900 || Math.abs(r[1] - player.y) > 760) return; disc(r[0], r[1], r[2], col(r[3], 1), 0.4); disc(r[0], r[1], r[2] * .72, col([255,250,240], 1), 0.5); disc(r[0], r[1], r[2] * .55, col(r[3], 1), 0.6); });
+  RUGS.forEach(r => { if (far(r[0], r[1], 900, 760)) return; disc(r[0], r[1], r[2], col(r[3], 1), 0.4); disc(r[0], r[1], r[2] * .72, col([255,250,240], 1), 0.5); disc(r[0], r[1], r[2] * .55, col(r[3], 1), 0.6); });
 }
 const STARS = []; for (let i = 0; i < 46; i++) STARS.push({a:Math.random(), b:Math.random(), r:.6+Math.random()*1.4});
 function drawSky() {
@@ -1002,11 +1029,12 @@ function render() {
   g.fill();
   const items = [], dist = (x, z) => (x - cam.x) ** 2 + (z - cam.z) ** 2;
   CHUNKS.forEach(k0 => { const mx = k0.x + k0.w / 2, mz = k0.z + k0.d / 2; const q0 = tr(mx, 30, mz); if (q0[2] < -80 || Math.abs(q0[0] / Math.max(q0[2], 60) * F) > W / 2 + 500) return; items.push({d: dist(mx, mz) - 900, f: () => drawChunk(k0)}); });
-  OUTDEC.forEach(d => { if (Math.abs(d[1] - player.x) < 720 && Math.abs(d[2] - player.y) < 640) items.push({d: dist(d[1], d[2]), f: () => drawModel(MODELS[d[0]], d[1], d[2], 0, 0, 0, 0, d[3])}); });
-  DECOR.forEach(d => { if (Math.abs(d[1] - player.x) < 720 && Math.abs(d[2] - player.y) < 640) items.push({d: dist(d[1], d[2]), f: () => { if (!d[5]) shadowAt(d[1], d[2], 14 * d[3]); drawModel(MODELS[d[0]], d[1], d[2], d[4] || 0, 0, 0, d[5] || 0, d[3]); }}); });
+  OUTDEC.forEach(d => { if (!viewMap && !far(d[1], d[2], 720, 640)) items.push({d: dist(d[1], d[2]), f: () => drawModel(MODELS[d[0]], d[1], d[2], 0, 0, 0, 0, d[3])}); });
+  const SMALL = {gift:1, gift2:1, candle:1, cane:1, wreath:1, lamp:1, clock:1};
+  DECOR.forEach(d => { if (!far(d[1], d[2], 720, 640) && !(viewMap && SMALL[d[0]])) items.push({d: dist(d[1], d[2]), f: () => { if (!d[5]) shadowAt(d[1], d[2], 14 * d[3]); drawModel(MODELS[d[0]], d[1], d[2], d[4] || 0, 0, 0, d[5] || 0, d[3]); }}); });
   items.push({d: dist(TREASURE.x, TREASURE.y), f: () => { shadowAt(TREASURE.x, TREASURE.y, 24); drawModel(MODELS.chest, TREASURE.x, TREASURE.y, -Math.PI / 2, 0, 0, 0, 1.4); label("보물!", TREASURE.x, 80, TREASURE.y, "#e6c878"); }});
   items.push({d: dist(18, 330), f: () => label("현관문", 14, 92, 330, "#ff9a9a")});
-  RADIOS.forEach(r => { if (Math.abs(r.x - player.x) > 720 || Math.abs(r.y - player.y) > 640) return; items.push({d: dist(r.x, r.y), f: () => {
+  RADIOS.forEach(r => { if (far(r.x, r.y, 720, 640)) return; items.push({d: dist(r.x, r.y), f: () => {
     shadowAt(r.x, r.y, 16); drawModel(MODELS.tv, r.x, r.y, Math.PI, 0, 0, 0, 1.1);
     const near = hyp(r, player) < 110;
     label(r.on > 0 ? "소리 나는 중!" : (r.cd > 0 ? "쉬는 중" : (near && phase === "raid" ? "Q: 켜기!" : "TV")), r.x, 62, r.y, r.on > 0 ? "#ffff7a" : (r.cd > 0 ? "#aaa" : "#ffe08a"));
@@ -1027,6 +1055,7 @@ function render() {
   }}));
   thieves.forEach(t => { if (t.dead || t.done) return; items.push({d: dist(t.x, t.y), f: () => {
     shadowAt(t.x, t.y, t.size * .3);
+    if (viewMap) ring(t.x, t.y, 30, t.friend ? "rgb(120,230,130)" : "rgb(255,80,70)", .5);
     const wob = t.stun > 0 ? Math.sin(performance.now() / 70) * .25 : 0;
     const mvv = t.stun > 0 ? 0 : t.m;
     const hopH = t.hop > 0 ? 18 * Math.sin(Math.PI * (1 - t.hop / .55)) : 0, bend = t.act === "rummage" && t.idle > 0 ? .55 : 0;
@@ -1046,7 +1075,7 @@ function render() {
   items.sort((a, b) => b.d - a.d).forEach(o => o.f());
   g.fillStyle = "rgba(255,255,255,.95)"; g.beginPath(); nearF.forEach(p => { g.moveTo(p[0] + p[2], p[1]); g.arc(p[0], p[1], p[2], 0, 6.2832); }); g.fill();
 
-  drawGlows();
+  if (!viewMap) drawGlows();
   if (phase === "prep") {
     const gp = ghost(), def = TRAPS[sel], ok = ghostOk() && inv[sel] > 0;
     ring(gp.x, gp.y, def.r, ok ? "rgb(120,255,140)" : "rgb(255,90,90)", .35);
@@ -1083,7 +1112,7 @@ function drawHud() {
   g.fillStyle = "rgba(8,20,36,.88)"; g.fillRect(0, 0, W, 54);
   g.textAlign = "left"; g.fillStyle = "#fff"; g.font = "bold 17px sans-serif";
   g.fillText("🎄 스테이지 " + stage + " / " + MAXSTAGE, 12, 22); g.fillText("🪙 " + coins, 12, 44);
-  if (phase === "prep" || phase === "raid") drawMinimap();
+  if ((phase === "prep" || phase === "raid") && !viewMap) drawMinimap();
   if (phase === "prep" && wave) { g.textAlign = "left"; g.font = "13px sans-serif"; const tx = "다음 도둑: " + waveText(); g.fillStyle = "rgba(8,20,36,.8)"; g.fillRect(8, 58, g.measureText(tx).width + 16, 22); g.fillStyle = "#ffe08a"; g.fillText(tx, 16, 74); }
   if (phase === "prep") {
     let x = 150;
@@ -1095,7 +1124,7 @@ function drawHud() {
     });
     g.fillStyle = "rgba(8,20,36,.85)"; g.fillRect(0, H - 44, W, 44); g.textAlign = "center"; g.font = "13px sans-serif";
     g.fillStyle = "#ffe08a"; g.fillText("선택: " + TRAPS[sel].n + (TRAPS[sel].drop ? " ⬇️천장" : "") + " — " + TRAPS[sel].d, W/2, H - 28);
-    g.fillStyle = "#cfe"; g.fillText("WASD 이동 · 번호키 함정 선택 · 마우스로 자리 가리키고 클릭(또는 스페이스)으로 놓기 · R 줍기 · T 전부 회수 · Enter 도둑 들어오게 하기", W/2, H - 10);
+    g.fillStyle = "#cfe"; g.fillText("WASD 이동 · 번호키 함정 선택 · 마우스로 자리 가리키고 클릭(또는 스페이스)으로 놓기 · R 줍기 · T 전부 회수 · V 집 전체 보기 · Enter 도둑 들어오게 하기", W/2, H - 10);
   } else if (phase === "raid") {
     g.textAlign = "left"; g.font = "14px sans-serif"; g.fillStyle = "#ffe08a";
     g.fillText("함정 가까이에서 F: 직접 발동 (1.5배 피해)", 190, 22);
