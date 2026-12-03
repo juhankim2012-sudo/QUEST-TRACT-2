@@ -44,7 +44,7 @@ function resize() { W = cv.width = window.innerWidth; H = cv.height = window.inn
 document.getElementById("full").onclick = e => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); e.target.blur(); };
 
 /* ================= 집 구조 (평면 x, z 를 player.x, player.y 로 씀) ================= */
-const EYE = 60, CEIL = 100, WALLH = 56, NEAR = 4; let F = 686, camDirty = true, viewMap = false, mapDirty = true;
+const EYE = 60, CEIL = 100, WALLH = 100, NEAR = 4; let GA = 1, frameDt = .016, F = 686, camDirty = true, viewMap = false, mapDirty = true;
 resize(); addEventListener("resize", resize);
 // ===== 큰 집: 방 12개(4칸 x 3줄), 문은 방 벽 가운데. 길 표시는 없음 =====
 const HW = 1760, HH = 1080, CW = 440, CH = 360, COLS = 4, ROWS = 3, DG = 45;
@@ -112,11 +112,11 @@ const DECOR = [  // [모델, x, z, 크기, 돌림, 띄운 높이]
   // 다락방
   ["shelf",1440,1062,1,Math.PI],["bed",1650,950,.9,Math.PI],["tree",1380,820,.9,0],["gift2",1530,830,.8,.4],
   // 집 앞 (현관 장식)
-  ["facadedoor",660,-1,1.1,Math.PI],["wreath",660,-3.5,1,0,34],["gift",610,-26,.8,.3],["gift2",715,-30,.8,-.2],
+  ["facadedoor",660,-1,1.6,Math.PI],["wreath",660,-3.5,1.2,0,58],["gift",610,-26,.8,.3],["gift2",715,-30,.8,-.2],
   ["lamp",610,-44,1,0],["lamp",710,-44,1,0],["lamp",-40,-40,1,0],["lamp",HW+40,-40,1,0],["lamp",-40,HH+40,1,0],["lamp",HW+40,HH+40,1,0],
   ["lamp",-50,470,1,0],["lamp",-50,610,1,0],["lamp",HW/2,HH+50,1,0],
   ["snowman",-90,200,1.3,.4],["snowman",HW+90,700,1.1,-.5],["snowman",HW+80,200,1,.2]
-].concat(WINX.map(x => ["wreath", x, -3, .75, 0, 26]));
+].concat(WINX.map(x => ["wreath", x, -3, .75, 0, 46]));
 
 /* ================= 함정 ================= */
 const TRAPS = {
@@ -498,7 +498,7 @@ function blocked(x1, y1, x2, y2) {
 /* ================= 갱신 ================= */
 let last = performance.now();
 function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; frameDt = dt;
   update(dt); render(); requestAnimationFrame(loop);
 }
 function collide(p, R) {
@@ -674,7 +674,7 @@ function poly(pts, fill, alpha, seam) {
   g.beginPath();
   for (let i = 0; i < v.length; i++) { const sx = W/2 + v[i][0]/v[i][2]*F, sy = H/2 - v[i][1]/v[i][2]*F; i ? g.lineTo(sx, sy) : g.moveTo(sx, sy); }
   g.closePath();
-  if (alpha != null) g.globalAlpha = alpha;
+  g.globalAlpha = (alpha != null ? alpha : 1) * GA;
   g.fillStyle = fill; g.fill();
   if (seam) { g.strokeStyle = fill; g.lineWidth = 1; g.stroke(); }
   g.globalAlpha = 1;
@@ -917,6 +917,9 @@ function drawModel(M, px, pz, ang, anim, tilt, bob, scl) {
 
 const BULBS = ["#ffd9a0","#ffc46b","#ffe9c4","#f4b183"];
 function drawChunk(k0) {
+  GA = k0.a; try { drawChunk2(k0); } finally { GA = 1; }
+}
+function drawChunk2(k0) {
   const faces = [];
   if (cam.z < k0.z) faces.push([k0.x, k0.z, k0.x + k0.w, k0.z, 0, -1, 1]);
   if (cam.z > k0.z + k0.d) faces.push([k0.x + k0.w, k0.z + k0.d, k0.x, k0.z + k0.d, 0, 1, 1]);
@@ -929,25 +932,25 @@ function drawChunk(k0) {
     const outer = qx < 0 || qx > HW || qz < 0 || qz > HH, q = (y0, y1, c) => poly([[x1,y0,z1],[x2,y0,z2],[x2,y1,z2],[x1,y1,z1]], col(c, sh), null, true);
     if (outer) {
       q(0, k0.y1, BRICK);
-      [12, 24, 36, 46].forEach(y => q(y, y + 1.4, MORT));
-      q(50, 56, TRIM);
-      if (k0.lights) {
+      [12, 24, 36, 48, 60, 72, 84].forEach(y => q(y, y + 1.4, MORT));
+      q(WALLH - 8, WALLH, TRIM);
+      if (k0.lights && GA > .9) {
         const t0 = Math.floor(performance.now() / 500) + k0.i;
-        for (let j = 0; j < 3; j++) { const t = .2 + .3 * j, p = proj(x1 + (x2 - x1) * t + nx * 1.5, 47.5, z1 + (z2 - z1) * t + nz * 1.5); if (!p) continue;
+        for (let j = 0; j < 3; j++) { const t = .2 + .3 * j, p = proj(x1 + (x2 - x1) * t + nx * 1.5, WALLH - 8, z1 + (z2 - z1) * t + nz * 1.5); if (!p) continue;
           const r = Math.max(1.5, 3.2 * F / p[2]); g.fillStyle = BULBS2[(t0 + j) % 4]; g.beginPath(); g.arc(p[0], p[1], r, 0, 6.2832); g.fill(); }
       }
       if (nz === -1 && z1 === 0 && WINX.some(wx => Math.abs(wx - (k0.x + k0.w / 2)) < k0.w / 2)) {
         const xc = k0.x + k0.w / 2, w = (y0, y1, a, b, c) => poly([[xc+a,y0,-.3],[xc+b,y0,-.3],[xc+b,y1,-.3],[xc+a,y1,-.3]], c, null, true);
-        w(10, 12, -23, 23, col(TRIM, 1)); w(12, 46, -20, 20, col(TRIM, 1)); w(15, 43, -16.5, 16.5, "rgb(255,214,140)");
-        w(15, 43, -.8, .8, col(TRIM, 1)); w(28.4, 29.6, -16.5, 16.5, col(TRIM, 1));
-        w(15, 43, -16.5, -9.5, "rgb(150,62,68)"); w(15, 43, 9.5, 16.5, "rgb(150,62,68)");
+        w(16, 19, -24, 24, col(TRIM, 1)); w(19, 76, -20, 20, col(TRIM, 1)); w(23, 72, -16.5, 16.5, "rgb(255,214,140)");
+        w(23, 72, -.8, .8, col(TRIM, 1)); w(47, 48.4, -16.5, 16.5, col(TRIM, 1));
+        w(23, 72, -16.5, -9.5, "rgb(150,62,68)"); w(23, 72, 9.5, 16.5, "rgb(150,62,68)");
       }
     } else {
       q(0, k0.y1, ROOMW[roomAt(qx, qz).n] || [236,236,246]);
-      q(0, 22, [96,68,52]); q(22, 25, [236,228,210]);
-      if (k0.lights) {
+      q(0, 30, [96,68,52]); q(30, 34, [236,228,210]); q(WALLH - 6, WALLH, [236,228,210]);
+      if (k0.lights && GA > .9) {
         const t0 = Math.floor(performance.now() / 450) + k0.i;
-        for (let j = 0; j < 3; j++) { const t = .2 + .3 * j, p = proj(x1 + (x2 - x1) * t, 47 + (j % 2) * 2, z1 + (z2 - z1) * t); if (!p) continue;
+        for (let j = 0; j < 3; j++) { const t = .2 + .3 * j, p = proj(x1 + (x2 - x1) * t, WALLH - 10 + (j % 2) * 2, z1 + (z2 - z1) * t); if (!p) continue;
           const r = Math.max(1.5, 3.5 * F / p[2]); g.fillStyle = BULBS[(t0 + j) % 4]; g.beginPath(); g.arc(p[0], p[1], r, 0, 6.2832); g.fill();
           g.globalAlpha = .2; g.beginPath(); g.arc(p[0], p[1], r * 2.2, 0, 6.2832); g.fill(); g.globalAlpha = 1; }
       }
@@ -956,13 +959,13 @@ function drawChunk(k0) {
 }
 function drawGlows() {
   const t = performance.now() / 1000, L = [], warm = [255,196,115];
-  WINX.forEach(x => L.push([x, -8, 30, 120, warm, .30]));
+  WINX.forEach(x => L.push([x, -8, 46, 130, warm, .30]));
   DECOR.forEach(d => {
     if (d[0] === "lamp") L.push([d[1], d[2], 64, 100, [255,214,150], .30]);
     else if (d[0] === "bigtree") L.push([d[1], d[2], 60, 210, [255,205,130], .22 + .03 * Math.sin(t * 3)]);
     else if (d[0] === "tree") L.push([d[1], d[2], 50, 90, [255,205,130], .12]);
     else if (d[0] === "fireplace") L.push([d[1], d[2] - 6, 16, 150, [255,140,60], .30 + .08 * Math.sin(t * 9) + .04 * Math.sin(t * 23)]);
-    else if (d[0] === "facadedoor") L.push([d[1], d[2] - 10, 40, 150, warm, .34]);
+    else if (d[0] === "facadedoor") L.push([d[1], d[2] - 10, 50, 170, warm, .34]);
   });
   RADIOS.forEach(r => L.push([r.x, r.y, 24, r.on > 0 ? 150 : 70, [140,200,255], r.on > 0 ? .34 : .14]));
   g.globalCompositeOperation = "lighter";
@@ -1028,7 +1031,24 @@ function render() {
   });
   g.fill();
   const items = [], dist = (x, z) => (x - cam.x) ** 2 + (z - cam.z) ** 2;
-  CHUNKS.forEach(k0 => { const mx = k0.x + k0.w / 2, mz = k0.z + k0.d / 2; const q0 = tr(mx, 30, mz); if (q0[2] < -80 || Math.abs(q0[0] / Math.max(q0[2], 60) * F) > W / 2 + 500) return; items.push({d: dist(mx, mz) - 900, f: () => drawChunk(k0)}); });
+  // 캐릭터·도둑·함정 앞을 가로막는 벽은 반투명으로
+  const foc = [], addFoc = (x, z) => { const q = tr(x, 38, z); if (q[2] >= NEAR) foc.push({sx: W/2 + q[0]/q[2]*F, sy: H/2 - q[1]/q[2]*F, z: q[2]}); };
+  addFoc(player.x, player.y);
+  thieves.forEach(t => { if (!t.dead && !t.done) addFoc(t.x, t.y); });
+  placed.forEach(p => addFoc(p.x, p.y));
+  if (phase === "prep") { const gp = ghost(); addFoc(gp.x, gp.y); }
+  CHUNKS.forEach(k0 => {
+    const mx = k0.x + k0.w / 2, mz = k0.z + k0.d / 2; const q0 = tr(mx, 30, mz);
+    if (q0[2] < -80 || Math.abs(q0[0] / Math.max(q0[2], 60) * F) > W / 2 + 500) return;
+    let occ = false, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const X of [k0.x, k0.x + k0.w]) for (const Z of [k0.z, k0.z + k0.d]) for (const Y of [0, k0.y1]) { const q = tr(X, Y, Z); if (q[2] < NEAR) continue;
+      const sx = W/2 + q[0]/q[2]*F, sy = H/2 - q[1]/q[2]*F; if (sx < x0) x0 = sx; if (sx > x1) x1 = sx; if (sy < y0) y0 = sy; if (sy > y1) y1 = sy; }
+    const cz = tr(mx, 40, mz)[2];
+    for (const f of foc) if (f.z > cz + 4 && f.sx > x0 - 30 && f.sx < x1 + 30 && f.sy > y0 - 40 && f.sy < y1 + 30) { occ = true; break; }
+    if (k0.a === undefined) k0.a = 1;
+    k0.a += ((occ ? .16 : 1) - k0.a) * Math.min(1, frameDt * 9);
+    items.push({d: dist(mx, mz) - 900, f: () => drawChunk(k0)});
+  });
   OUTDEC.forEach(d => { if (!viewMap && !far(d[1], d[2], 720, 640)) items.push({d: dist(d[1], d[2]), f: () => drawModel(MODELS[d[0]], d[1], d[2], 0, 0, 0, 0, d[3])}); });
   const SMALL = {gift:1, gift2:1, candle:1, cane:1, wreath:1, lamp:1, clock:1};
   DECOR.forEach(d => { if (!far(d[1], d[2], 720, 640) && !(viewMap && SMALL[d[0]])) items.push({d: dist(d[1], d[2]), f: () => { if (!d[5]) shadowAt(d[1], d[2], 14 * d[3]); drawModel(MODELS[d[0]], d[1], d[2], d[4] || 0, 0, 0, d[5] || 0, d[3]); }}); });
