@@ -48,16 +48,19 @@ const EYE = 60, CEIL = 100, WALLH = 100, NEAR = 4; let GA = 1, frameDt = .016, F
 resize(); addEventListener("resize", resize);
 // ===== 큰 집: 방 12개(4칸 x 3줄), 문은 방 벽 가운데. 길 표시는 없음 =====
 const HW = 1760, HH = 1080, CW = 440, CH = 360, COLS = 4, ROWS = 3, DG = 45;
-const HCON = [[1,1,0],[1,1,1],[0,1,1]];      // 가로로 이웃한 방 사이 문 (줄, 왼쪽 칸)
-const VCON = [[1,0,1,1],[1,1,0,1]];          // 세로로 이웃한 방 사이 문 (위 줄, 칸)
+let HCON = [[1,1,0],[1,1,1],[0,1,1]];      // 가로로 이웃한 방 사이 문 (줄, 왼쪽 칸)
+let VCON = [[1,0,1,1],[1,1,0,1]];          // 세로로 이웃한 방 사이 문 (위 줄, 칸)
 const WALLS = [], LINTELS = [];
 function wall(x, z, w, d) { WALLS.push({x, z, w, d}); }
-wall(0,0,HW,10); wall(0,HH-10,HW,10); wall(HW-10,0,10,HH);
-wall(0,0,10,CH*1.5-DG); wall(0,CH*1.5+DG,10,HH-(CH*1.5+DG));
-for (let c = 1; c < COLS; c++) for (let r = 0; r < ROWS; r++) { const x = c*CW-5, z0 = r*CH;
-  if (HCON[r][c-1]) { wall(x,z0,10,CH/2-DG); wall(x,z0+CH/2+DG,10,CH/2-DG); } else wall(x,z0,10,CH); }
-for (let r = 1; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const z = r*CH-5, x0 = c*CW;
-  if (VCON[r-1][c]) { wall(x0,z,CW/2-DG,10); wall(x0+CW/2+DG,z,CW/2-DG,10); } else wall(x0,z,CW,10); }
+function buildWalls() {
+  WALLS.length = 0;
+  wall(0,0,HW,10); wall(0,HH-10,HW,10); wall(HW-10,0,10,HH);
+  wall(0,0,10,CH*1.5-DG); wall(0,CH*1.5+DG,10,HH-(CH*1.5+DG));
+  for (let c = 1; c < COLS; c++) for (let r = 0; r < ROWS; r++) { const x = c*CW-5, z0 = r*CH;
+    if (HCON[r][c-1]) { wall(x,z0,10,CH/2-DG); wall(x,z0+CH/2+DG,10,CH/2-DG); } else wall(x,z0,10,CH); }
+  for (let r = 1; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const z = r*CH-5, x0 = c*CW;
+    if (VCON[r-1][c]) { wall(x0,z,CW/2-DG,10); wall(x0+CW/2+DG,z,CW/2-DG,10); } else wall(x0,z,CW,10); }
+}
 const RN = [["안방",[166,140,148],[214,204,222]],["서재",[132,106,86],[212,206,194]],["아이방",[150,160,170],[206,220,232]],["욕실",[150,172,178],[208,228,230]],
   ["현관",[162,130,102],[232,214,206]],["거실",[184,150,112],[238,226,206]],["식당",[170,134,100],[240,220,196]],["보물방",[190,168,118],[238,226,186]],
   ["창고",[128,112,98],[200,192,180]],["주방",[148,170,156],[206,226,214]],["놀이방",[176,150,132],[238,216,208]],["다락방",[150,130,120],[222,206,198]]];
@@ -68,12 +71,50 @@ function cellId(x, z) { return Math.max(0,Math.min(ROWS-1,Math.floor(z/CH))) * C
 // 도둑이 돌아다니는 방 연결표 (화면에는 표시하지 않음)
 const ADJ = ROOMS.map(() => []);
 function link(a, b) { ADJ[a].push(b); ADJ[b].push(a); }
-for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS-1; c++) if (HCON[r][c]) link(r*COLS+c, r*COLS+c+1);
-for (let r = 0; r < ROWS-1; r++) for (let c = 0; c < COLS; c++) if (VCON[r][c]) link(r*COLS+c, (r+1)*COLS+c);
 const GOAL = 1*COLS + 3, START = [30, CH*1.5];
 const TREASURE = {x:HW-80, y:CH*1.5};
-const D = ROOMS.map(() => 1e9); D[GOAL] = 0;
-for (let k = 0; k < 20; k++) ROOMS.forEach((_, a) => ADJ[a].forEach(b => { const w = (Math.floor(a/COLS) === Math.floor(b/COLS)) ? CW : CH; if (D[b] + w < D[a]) D[a] = D[b] + w; }));
+const D = ROOMS.map(() => 1e9);
+function buildGraph() {
+  ADJ.forEach(l => l.length = 0); D.fill(1e9); D[GOAL] = 0;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS-1; c++) if (HCON[r][c]) link(r*COLS+c, r*COLS+c+1);
+  for (let r = 0; r < ROWS-1; r++) for (let c = 0; c < COLS; c++) if (VCON[r][c]) link(r*COLS+c, (r+1)*COLS+c);
+  for (let k = 0; k < 20; k++) ROOMS.forEach((_, a) => ADJ[a].forEach(b => { const w = (Math.floor(a/COLS) === Math.floor(b/COLS)) ? CW : CH; if (D[b] + w < D[a]) D[a] = D[b] + w; }));
+}
+// 스테이지마다 달라지는 집 구조: 문이 있는 곳이 바뀜 (같은 스테이지는 항상 같은 구조 → 다시 도전해도 그대로)
+let houseStage = 0;
+function hops(h, v) {
+  const adj = ROOMS.map(() => []), L = (a, b) => { adj[a].push(b); adj[b].push(a); };
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS-1; c++) if (h[r][c]) L(r*COLS+c, r*COLS+c+1);
+  for (let r = 0; r < ROWS-1; r++) for (let c = 0; c < COLS; c++) if (v[r][c]) L(r*COLS+c, (r+1)*COLS+c);
+  const dist = ROOMS.map(() => -1), q = [4]; dist[4] = 0;
+  while (q.length) { const a = q.shift(); adj[a].forEach(b => { if (dist[b] < 0) { dist[b] = dist[a] + 1; q.push(b); } }); }
+  return dist;
+}
+function genLayout(st) {
+  if (st <= 1) return {h:[[1,1,0],[1,1,1],[0,1,1]], v:[[1,0,1,1],[1,1,0,1]]};
+  const need = Math.min(7, 3 + Math.floor(st / 2));
+  let best = null;
+  for (let k = 0; k < 400; k++) {
+    let sd = (st * 7919 + k * 104729 + 13) >>> 0; const rnd = () => { sd = (sd + 0x6D2B79F5) >>> 0; let t = sd; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const h = [[0,0,0],[0,0,0],[0,0,0]], v = [[0,0,0,0],[0,0,0,0]], seen = new Set([0]), stack = [0];
+    const nbs = a => { const r = Math.floor(a / COLS), c = a % COLS, o = [];
+      if (c > 0) o.push([a-1, () => h[r][c-1] = 1]); if (c < COLS-1) o.push([a+1, () => h[r][c] = 1]);
+      if (r > 0) o.push([a-COLS, () => v[r-1][c] = 1]); if (r < ROWS-1) o.push([a+COLS, () => v[r][c] = 1]); return o; };
+    while (stack.length) { const a = stack[stack.length-1], o = nbs(a).filter(x => !seen.has(x[0]));
+      if (!o.length) { stack.pop(); continue; } const x = o[Math.floor(rnd() * o.length)]; x[1](); seen.add(x[0]); stack.push(x[0]); }
+    for (let i = 0, extra = 2 + Math.floor(rnd() * 3); i < 60 && extra > 0; i++) {            // 돌아가는 길(고리)도 몇 개
+      if (rnd() < .5) { const r = Math.floor(rnd() * ROWS), c = Math.floor(rnd() * (COLS-1)); if (!h[r][c]) { h[r][c] = 1; extra--; } }
+      else { const r = Math.floor(rnd() * (ROWS-1)), c = Math.floor(rnd() * COLS); if (!v[r][c]) { v[r][c] = 1; extra--; } } }
+    const d = hops(h, v)[GOAL]; if (d < 0) continue;
+    if (!best || d > best.d) best = {h, v, d};
+    if (d >= need) break;
+  }
+  return best;
+}
+function buildHouse(st) {
+  const L = genLayout(st); HCON = L.h; VCON = L.v; houseStage = st;
+  buildWalls(); CHUNKS.length = 0; addChunks(WALLS, 0, WALLH, true); buildGraph();
+}
 function doorPt(a, b) { const ca = a % COLS, ra = Math.floor(a / COLS), cb = b % COLS, rb = Math.floor(b / COLS);
   return ra === rb ? [Math.max(ca, cb) * CW, ra * CH + CH / 2] : [ca * CW + CW / 2, Math.max(ra, rb) * CH]; }
 function randIn(id) { const c = id % COLS, r = Math.floor(id / COLS); return [c*CW + 80 + Math.random() * (CW - 160), r*CH + 70 + Math.random() * (CH - 140)]; }
@@ -268,18 +309,50 @@ const TT = {
   tough:  {n:"힘센 도둑",    img:"thief2", hpm:1.8,  spm:.85,  eye:.12, caut:.1,  beta:.85, scl:1.2,  coin:20},
   boss:   {n:"두목",         img:"boss",   hpm:2.2,  spm:.85,  eye:.35, caut:.4,  beta:.85, scl:1,    coin:40}
 };
-function genWave() {
-  const list = [], n = 1 + stage, keys = ["normal","fast","careful","tough"], wt = [.2,.3,.28,.22];
+const EVT = {
+  santa:  {n:"산타", role:"친구예요! 함정을 아주 잘 알아채서 대부분 피해 가요(약 93%). 그래도 함정을 너무 많이 깔면 걸려요. 무사히 보물방까지 가면 +60🪙, 맞으면 -40🪙"},
+  snowman:{n:"눈사람 도둑", role:"도둑이에요. 체력이 3배인데 느려요. 보물에 닿으면 실패, 잡으면 +45🪙"},
+  rudolph:{n:"루돌프", role:"아주 빨라요(2배)! 체력은 약해요. 보물에 닿으면 실패는 아니지만 코인 -40🪙을 훔쳐 가요. 잡으면 +30🪙"}
+};
+const EVK = Object.keys(EVT);
+function genWave(st) {
+  st = st || stage;
+  const list = [], n = 1 + st, keys = ["normal","fast","careful","tough"], wt = [.2,.3,.28,.22];
   for (let i = 0; i < n; i++) { let r = Math.random(), k = 0; while (k < 3 && r > wt[k]) { r -= wt[k]; k++; } list.push(keys[k]); }
-  if (stage >= 2) list[list.length - 1] = "boss";
-  return {list, ev: stage >= 2 && Math.random() < .75};
+  if (st >= 2) list[list.length - 1] = "boss";
+  return {list, ev: (st >= 2 && Math.random() < .75) ? EVK[Math.floor(Math.random() * EVK.length)] : null};
 }
-function waveText() {
-  const cnt = {}; wave.list.forEach(k => cnt[k] = (cnt[k] || 0) + 1);
-  return Object.keys(cnt).map(k => TT[k].n + " ×" + cnt[k]).join(" · ") + (wave.ev ? " · 이벤트 손님?" : "");
+const ABIL = {normal:"균형형", fast:"빠르지만 약함", careful:"눈치 빠름 · 함정 많은 방을 피함", tough:"체력 1.8배 · 느림", boss:"체력 2.2배 · 눈치 좋음"};
+let nextWave = null;
+function nextInfo() {                       // 다음 스테이지 도둑이 지금과 어떻게 다른지
+  const a = stage, b = stage + 1, hp = x => 18 + 10 * x, sp = x => 85 + 6 * x, eye = x => Math.min(.8, .18 + .03 * x);
+  const pc = (x, y) => "+" + Math.round((y / x - 1) * 100) + "%";
+  const types = {}; nextWave.list.forEach(k => types[k] = 1);
+  let h = '<div style="text-align:left;font-size:13px;margin:8px 0;padding:8px 12px;background:rgba(0,0,0,.25);border-radius:8px">';
+  h += '<b>▶ 스테이지 ' + b + ' 도둑</b>: ' + waveText(nextWave) + '<br>';
+  h += '· 인원 ' + (1 + a) + '명 → <b>' + (1 + b) + '명</b><br>';
+  h += '· 체력(기본) ' + hp(a) + ' → <b>' + hp(b) + '</b> (' + pc(hp(a), hp(b)) + ')<br>';
+  h += '· 걷는 속도 ' + sp(a) + ' → <b>' + sp(b) + '</b> (' + pc(sp(a), sp(b)) + ')<br>';
+  h += '· 함정 알아채는 확률(보통 도둑) ' + Math.round(eye(a) * 100) + '% → <b>' + Math.round(eye(b) * 100) + '%</b><br>';
+  Object.keys(types).forEach(k => { h += '· ' + TT[k].n + ': ' + ABIL[k] + '<br>'; });
+  if (nextWave.ev) h += '· 🎁 이벤트 손님 <b>' + EVT[nextWave.ev].n + '</b>: ' + EVT[nextWave.ev].role + '<br>';
+  if (b >= 2) h += '· 마지막에 두목이 나와요' + '' + '<br>';
+  h += '· 집 구조: 문 위치가 <b>바뀌어요</b> (길이 달라져요)</div>';
+  return h;
+}
+function waveText(w) {
+  w = w || wave;
+  const cnt = {}; w.list.forEach(k => cnt[k] = (cnt[k] || 0) + 1);
+  return Object.keys(cnt).map(k => TT[k].n + " ×" + cnt[k]).join(" · ") + (w.ev ? " · 손님: " + EVT[w.ev].n : "");
 }
 function startPrep(keep) {
   phase = "prep"; thieves = []; spawnQ = []; floats = []; parts = []; blackout = 0;
+  if (houseStage !== stage) {                                         // 스테이지가 바뀌면 집 구조(문 위치)도 바뀜
+    buildHouse(stage);
+    const bad = placed.filter(p => inWall(p.x, p.y, 12)); bad.forEach(p => inv[p.k]++);
+    placed = placed.filter(p => !inWall(p.x, p.y, 12));
+    if (stage > 1) setTimeout(() => fs("집 구조가 바뀌었어요! 문 위치를 확인하세요" + (bad.length ? " (벽에 걸린 함정 " + bad.length + "개는 가방으로)" : ""), "#ffd24d", true), 300);
+  }
   if (!keep || !wave) wave = genWave();
   player.x = 60; player.y = START[1]; player.stun = 0; player.face = Math.PI/2; player.anim = 0; player.mv = 0;
   RADIOS.forEach(r => { r.on = 0; r.cd = 0; });
@@ -303,7 +376,7 @@ function startRaid() {
       {img:"snowman", name:"눈사람 도둑", size:76, scl:1, hp:hp*3, sp:sp*0.6, hostile:true, fail:true, coin:45, eye:.05, caut:0, beta:.8},
       {img:"rudolph", name:"루돌프", size:72, scl:1, hp:hp*0.5, sp:sp*2.0, hostile:true, fail:false, coin:30, steal:40, eye:.05, caut:0, beta:.6}
     ];
-    const k = kinds[Math.floor(Math.random() * kinds.length)];
+    const k = kinds[EVK.indexOf(wave.ev)];
     spawnQ.push({at: 4 + Math.random() * 8, k});
     fs("이벤트 손님이 온다: " + k.name, "#ffd24d", true);
   }
@@ -581,11 +654,11 @@ function update(dt) {
       if (t.dead) break;
       const def = TRAPS[tr.k], d = hyp(t, tr);
       if (tr.busy || tr.cool > 0 || t.dodged.has(tr)) continue;
-      if (d < def.r * 1.7 && !t.evald.has(tr) && !t.friend) {              // ② 함정을 알아챌까?
+      if (d < def.r * 1.7 && !t.evald.has(tr)) {              // ② 함정을 알아챌까?
         t.evald.add(tr);
         if (!t.cl) t.cl = new Set();
         const grp = placed.filter(q => !q.busy && hyp(q, tr) < 85);
-        if (grp.length >= 3 && !grp.some(q => t.cl.has(q))) {                 // 뭉친 함정 대처
+        if (!t.friend && grp.length >= 3 && !grp.some(q => t.cl.has(q))) {                 // 뭉친 함정 대처
           grp.forEach(q => t.cl.add(q));
           if (Math.random() < Math.min(.8, .22 * (grp.length - 1) + t.caut * .2)) {
             if (Math.random() < .5) { grp.forEach(q => t.dodged.add(q)); t.hop = .55; fl(t.x, t.y, t.size + 18, "함정이 뭉쳐 있다! 돌아서 간다", "#ffd9a0"); continue; }
@@ -594,8 +667,8 @@ function update(dt) {
             t.idle = 1.1; t.act = "rummage"; t.q = []; fl(t.x, t.y, t.size + 18, "함정 " + near.length + "개 치웠다!", "#ffb3a0"); sfx("set"); break;
           }
         }
-        const p = blackout > 0 ? 0 : Math.min(.85, t.eye + .09 * Math.min(5, seen[tr.k] || 0));
-        if (Math.random() < p) { t.dodged.add(tr); t.hop = .55; seen[tr.k] = (seen[tr.k] || 0) + 1; fl(t.x, t.y, t.size + 18, "함정을 알아챘다!", "#ffd9a0"); continue; }
+        const p = t.friend ? (blackout > 0 ? .6 : .93) : blackout > 0 ? 0 : Math.min(.85, t.eye + .09 * Math.min(5, seen[tr.k] || 0));
+        if (Math.random() < p) { t.dodged.add(tr); t.hop = .55; if (!t.friend) seen[tr.k] = (seen[tr.k] || 0) + 1; fl(t.x, t.y, t.size + 18, t.friend ? "호호, 함정이네! 피해 가야지" : "함정을 알아챘다!", "#ffd9a0"); continue; }
       }
       if (d < def.r) {
         if (Math.random() > def.ok) { tr.cool = 3; fl(tr.x, tr.y, 30, "불발!", "#ffb3a0"); sfx("set"); continue; }   // ③ 가끔 불발
@@ -609,11 +682,11 @@ function endRaid(win) {
   if (phase !== "raid") return;
   phase = win ? "clear" : "fail"; unlock();
   if (win) {
-    const bonus = 50 + stage * 15; coins += bonus; sfx("win");
+    const bonus = 50 + stage * 15; coins += bonus; sfx("win"); nextWave = genWave(stage + 1);
     if (stage >= MAXSTAGE) {
       ov.innerHTML = '<div class="box"><h1>🎄 메리 크리스마스! 🎄</h1><p>모든 스테이지를 지켜 냈어요!<br>집은 무사하고, 선물은 그대로예요.</p><p>마지막 코인: ' + coins + '🪙</p><button onclick="newGame()">처음부터 다시</button></div>';
     } else {
-      ov.innerHTML = '<div class="box"><h2>스테이지 ' + stage + ' 성공!</h2><p>보너스 +' + bonus + '🪙 · 지금 코인 ' + coins + '🪙</p><button onclick="openShop()">🛒 함정 가게로</button></div>';
+      ov.innerHTML = '<div class="box"><h2>스테이지 ' + stage + ' 성공!</h2><p>보너스 +' + bonus + '🪙 · 지금 코인 ' + coins + '🪙</p>' + nextInfo() + '<button onclick="openShop()">🛒 함정 가게로</button></div>';
     }
   } else {
     sfx("lose");
@@ -626,14 +699,14 @@ function retry() {
 }
 function openShop() {
   phase = "shop"; unlock();
-  let h = '<div class="box"><h2>🛒 함정 가게</h2><p>코인 <b>' + coins + '</b>🪙 · 다음은 스테이지 ' + (stage + 1) + ' (도둑이 조금 더 강해져요)</p><div class="shop">';
+  let h = '<div class="box"><h2>🛒 함정 가게</h2><p>코인 <b>' + coins + '</b>🪙 · 다음은 스테이지 ' + (stage + 1) + ' (도둑이 조금 더 강해져요)</p>' + nextInfo() + '<div class="shop">';
   ORDER.forEach(k => { const d = TRAPS[k];
     h += '<div class="item"><img src="' + ICON[k] + '" width="30" style="vertical-align:middle"> <b>' + d.n + '</b> (' + d.cost + '🪙)' + (d.drop ? ' ⬇️' : '') + '<br><small>' + d.d + ' · 성공률 ' + Math.round(d.ok * 100) + '%</small><br>가진 수: ' + inv[k] + ' <button onclick="buy(\'' + k + '\')" ' + (coins < d.cost ? "disabled" : "") + '>사기</button></div>'; });
   h += '</div><p><button onclick="nextStage()">▶ 다음 스테이지 준비</button></p></div>';
   ov.innerHTML = h;
 }
 function buy(k) { if (coins < TRAPS[k].cost) return; coins -= TRAPS[k].cost; inv[k]++; sfx("coin"); openShop(); }
-function nextStage() { stage++; wave = null; startPrep(false); }
+function nextStage() { stage++; wave = nextWave; nextWave = null; startPrep(true); }
 
 /* ================= 3D 그리기 (직접 만든 투영) ================= */
 const cam = {x:0, y:EYE, z:0, cy:1, sy:0, cp:1, sp:0};
@@ -724,7 +797,7 @@ function addChunks(list, y0, y1, lights) {
     }
   });
 }
-addChunks(WALLS, 0, WALLH, true);
+buildHouse(1);
 /* ================= 3D 모델 (직접 만든 둥근 낮은 폴리곤 모델) ================= */
 function hex(c) { return [parseInt(c.slice(1,3),16), parseInt(c.slice(3,5),16), parseInt(c.slice(5,7),16)]; }
 function mkBox(cx, cy, cz, sx, sy, sz, col, o) {
@@ -1144,7 +1217,8 @@ function drawHud() {
   g.textAlign = "left"; g.fillStyle = "#fff"; g.font = "bold 17px sans-serif";
   g.fillText("🎄 스테이지 " + stage + " / " + MAXSTAGE, 12, 22); g.fillText("🪙 " + coins, 12, 44);
   if ((phase === "prep" || phase === "raid") && !viewMap) drawMinimap();
-  if (phase === "prep" && wave) { g.textAlign = "left"; g.font = "13px sans-serif"; const tx = "다음 도둑: " + waveText(); g.fillStyle = "rgba(8,20,36,.8)"; g.fillRect(8, 58, g.measureText(tx).width + 16, 22); g.fillStyle = "#ffe08a"; g.fillText(tx, 16, 74); }
+  if (phase === "prep" && wave) { g.textAlign = "left"; g.font = "13px sans-serif"; const tx = "다음 도둑: " + waveText(); g.fillStyle = "rgba(8,20,36,.8)"; g.fillRect(8, 58, g.measureText(tx).width + 16, 22); g.fillStyle = "#ffe08a"; g.fillText(tx, 16, 74);
+    if (wave.ev) { const t2 = "🎁 " + EVT[wave.ev].n + ": " + EVT[wave.ev].role; g.fillStyle = "rgba(8,20,36,.8)"; g.fillRect(8, 82, g.measureText(t2).width + 16, 22); g.fillStyle = "#ffd9a0"; g.fillText(t2, 16, 98); } }
   if (phase === "prep") {
     let x = 150;
     ORDER.forEach((k, i) => {
