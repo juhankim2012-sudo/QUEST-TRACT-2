@@ -120,16 +120,16 @@ const DECOR = [  // [모델, x, z, 크기, 돌림, 띄운 높이]
 
 /* ================= 함정 ================= */
 const TRAPS = {
-  marble:{n:"구슬", e:"🔮", cost:10,  dmg:8,  r:30, stun:1.2, slow:0,   knock:0,   uses:1, aoe:0,  drop:false, d:"밟으면 미끄러져 1.2초 기절"},
-  tack:  {n:"압정", e:"📌", cost:10,  dmg:12, r:28, stun:0,   slow:2.5, knock:0,   uses:1, aoe:0,  drop:false, d:"찔려서 천천히 걷게 됨"},
-  paint: {n:"페인트통", e:"🎨", cost:15, dmg:15, r:34, stun:0.6, slow:2, knock:0,   uses:1, aoe:0,  drop:true,  d:"천장에서 떨어져 뒤집어쓰고 느려짐"},
-  glue:  {n:"끈끈이", e:"🍯", cost:30, dmg:5,  r:38, stun:2.2, slow:0,   knock:0,   uses:2, aoe:0,  drop:false, d:"2번 쓸 수 있고 2.2초 붙잡음"},
-  iron:  {n:"뜨거운 다리미", e:"♨️", cost:40, dmg:38, r:30, stun:0.5, slow:0, knock:0, uses:1, aoe:0, drop:false, d:"바닥에서 확! 피해가 큼"},
-  bulb:  {n:"전구 감전", e:"💡", cost:60, dmg:24, r:44, stun:1.5, slow:0,  knock:0,   uses:3, aoe:0,  drop:false, d:"3번 쓸 수 있는 전기 충격"},
-  icicle:{n:"고드름", e:"🧊", cost:50, dmg:45, r:36, stun:1,   slow:0,   knock:0,   uses:1, aoe:0,  drop:true,  d:"천장에서 뚝! 머리 위로 떨어짐"},
-  spring:{n:"스프링 주먹", e:"🥊", cost:80, dmg:30, r:34, stun:0.4, slow:0, knock:140, uses:1, aoe:0, drop:false, d:"뒤로 멀리 날려 보냄"},
-  cookie:{n:"쿠키 폭탄", e:"🍪", cost:120, dmg:70, r:38, stun:0.8, slow:0, knock:0,  uses:1, aoe:80, drop:true,  d:"위에서 떨어져 펑! 주변 모두 큰 피해"},
-  tree:  {n:"트리 쓰러뜨리기", e:"🎄", cost:150, dmg:90, r:44, stun:2.5, slow:0, knock:0, uses:1, aoe:95, drop:true, d:"트리가 덮쳐 오래 기절"}
+  marble:{n:"구슬", e:"🔮", cost:10,  dmg:11,  r:30, stun:0.8, slow:0,   knock:0,   uses:1, aoe:0,  drop:false, d:"밟으면 미끄러져 0.8초 기절"},
+  tack:  {n:"압정", e:"📌", cost:10,  dmg:15, r:28, stun:0,   slow:3, knock:0,   uses:1, aoe:0,  drop:false, d:"찔려서 천천히 걷게 됨"},
+  paint: {n:"페인트통", e:"🎨", cost:15, dmg:19, r:34, stun:0.4, slow:2.6, knock:0,   uses:1, aoe:0,  drop:true,  d:"천장에서 떨어져 뒤집어쓰고 느려짐"},
+  glue:  {n:"끈끈이", e:"🍯", cost:30, dmg:9,  r:38, stun:1.5, slow:0,   knock:0,   uses:2, aoe:0,  drop:false, d:"2번 쓸 수 있고 1.5초 붙잡음"},
+  iron:  {n:"뜨거운 다리미", e:"♨️", cost:40, dmg:46, r:30, stun:0.35, slow:0, knock:0, uses:1, aoe:0, drop:false, d:"바닥에서 확! 피해가 큼"},
+  bulb:  {n:"전구 감전", e:"💡", cost:60, dmg:30, r:44, stun:1, slow:0,  knock:0,   uses:3, aoe:0,  drop:false, d:"3번 쓸 수 있는 전기 충격"},
+  icicle:{n:"고드름", e:"🧊", cost:50, dmg:55, r:36, stun:0.7,   slow:0,   knock:0,   uses:1, aoe:0,  drop:true,  d:"천장에서 뚝! 머리 위로 떨어짐"},
+  spring:{n:"스프링 주먹", e:"🥊", cost:80, dmg:37, r:34, stun:0.3, slow:0, knock:140, uses:1, aoe:0, drop:false, d:"뒤로 멀리 날려 보냄"},
+  cookie:{n:"쿠키 폭탄", e:"🍪", cost:120, dmg:85, r:38, stun:0.55, slow:0, knock:0,  uses:1, aoe:80, drop:true,  d:"위에서 떨어져 펑! 주변 모두 큰 피해"},
+  tree:  {n:"트리 쓰러뜨리기", e:"🎄", cost:150, dmg:110, r:44, stun:1.7, slow:0, knock:0, uses:1, aoe:95, drop:true, d:"트리가 덮쳐 오래 기절"}
 };
 const ORDER = Object.keys(TRAPS);
 const OKP = {marble:.92, tack:.92, paint:.85, glue:.9, iron:.82, bulb:.86, icicle:.78, spring:.82, cookie:.72, tree:.68};
@@ -288,14 +288,14 @@ function startPrep(keep) {
   if (!inv[sel]) sel = ORDER.find(k => inv[k] > 0) || sel;
 }
 function mkThief(key) {
-  const T = TT[key], hp = (18 + 10 * stage) * T.hpm, sp = (50 + 5 * stage) * T.spm;
+  const T = TT[key], hp = (18 + 10 * stage) * T.hpm, sp = (85 + 6 * stage) * T.spm;
   return {img:T.img, name:T.n, size:(key === "boss" ? 100 : 80) * (key === "boss" ? 1 : T.scl), scl:T.scl, hp, sp, hostile:true, fail:true, coin:T.coin,
     eye:Math.min(.8, T.eye + .03 * stage), caut:T.caut, beta:T.beta};
 }
 function startRaid() {
   snap = { coins, inv: {...inv}, placed: placed.map(p => ({k:p.k, x:p.x, y:p.y, left:p.left})), wave };
   phase = "raid"; t0 = 0; spawnQ = []; blackout = 0; nextEv = 16 + Math.random() * 10;
-  const hp = 18 + 10 * stage, sp = 50 + 5 * stage;
+  const hp = 18 + 10 * stage, sp = 85 + 6 * stage;
   wave.list.forEach((k, i) => spawnQ.push({at: 1.5 + i * 3.2, k: mkThief(k)}));
   if (wave.ev) {
     const kinds = [
@@ -329,10 +329,10 @@ function planNext(t) {
 }
 // 방 안 한 곳에 도착했을 때: 잠깐 서성임 / 뒤지기 / 달리기 / 되돌아가기 (⑤ 돌발 행동)
 function arrive(t) {
-  t.idle = .2 + Math.random() * 1.0; t.act = "";
+  t.idle = .1 + Math.random() * .5; t.act = "";
   if (t.friend) return;
   const r = Math.random();
-  if (r < .14) { t.act = "rummage"; t.idle = 2 + Math.random(); fl(t.x, t.y, t.size + 16, "뒤적뒤적…", "#e8d9b0"); }
+  if (r < .14) { t.act = "rummage"; t.idle = 1.2 + Math.random() * .6; fl(t.x, t.y, t.size + 16, "뒤적뒤적…", "#e8d9b0"); }
   else if (r < .26) { t.dash = 3; fl(t.x, t.y, t.size + 16, "서둘러!", "#e8d9b0"); }
   else if (r < .36) t.lookback = true;
 }
@@ -416,7 +416,7 @@ function ghost() {
 function inWall(x, y, m) { return WALLS.some(w => x > w.x - m && x < w.x + w.w + m && y > w.z - m && y < w.z + w.d + m); }
 function ghostOk() {
   const p = ghost();
-  return !inWall(p.x, p.y, 12) && !placed.some(q => hyp(p, q) < 30);
+  return !inWall(p.x, p.y, 12) && !placed.some(q => hyp(p, q) < 18);
 }
 function placeTrap() {
   if (!inv[sel]) { fs("이 함정이 없어요 (다른 번호를 눌러요)", "#ff9a9a"); return; }
@@ -583,6 +583,17 @@ function update(dt) {
       if (tr.busy || tr.cool > 0 || t.dodged.has(tr)) continue;
       if (d < def.r * 1.7 && !t.evald.has(tr) && !t.friend) {              // ② 함정을 알아챌까?
         t.evald.add(tr);
+        if (!t.cl) t.cl = new Set();
+        const grp = placed.filter(q => !q.busy && hyp(q, tr) < 85);
+        if (grp.length >= 3 && !grp.some(q => t.cl.has(q))) {                 // 뭉친 함정 대처
+          grp.forEach(q => t.cl.add(q));
+          if (Math.random() < Math.min(.8, .22 * (grp.length - 1) + t.caut * .2)) {
+            if (Math.random() < .5) { grp.forEach(q => t.dodged.add(q)); t.hop = .55; fl(t.x, t.y, t.size + 18, "함정이 뭉쳐 있다! 돌아서 간다", "#ffd9a0"); continue; }
+            const near = grp.slice().sort((a, b) => hyp(a, t) - hyp(b, t)).slice(0, 2);
+            near.forEach(q => { const i = placed.indexOf(q); if (i >= 0) placed.splice(i, 1); });
+            t.idle = 1.1; t.act = "rummage"; t.q = []; fl(t.x, t.y, t.size + 18, "함정 " + near.length + "개 치웠다!", "#ffb3a0"); sfx("set"); break;
+          }
+        }
         const p = blackout > 0 ? 0 : Math.min(.85, t.eye + .09 * Math.min(5, seen[tr.k] || 0));
         if (Math.random() < p) { t.dodged.add(tr); t.hop = .55; seen[tr.k] = (seen[tr.k] || 0) + 1; fl(t.x, t.y, t.size + 18, "함정을 알아챘다!", "#ffd9a0"); continue; }
       }
@@ -932,9 +943,9 @@ function drawChunk2(k0) {
     const outer = qx < 0 || qx > HW || qz < 0 || qz > HH, q = (y0, y1, c) => poly([[x1,y0,z1],[x2,y0,z2],[x2,y1,z2],[x1,y1,z1]], col(c, sh), null, true);
     if (outer) {
       q(0, k0.y1, BRICK);
-      [12, 24, 36, 48, 60, 72, 84].forEach(y => q(y, y + 1.4, MORT));
+      if (!viewMap) [12, 24, 36, 48, 60, 72, 84].forEach(y => q(y, y + 1.4, MORT));
       q(WALLH - 8, WALLH, TRIM);
-      if (k0.lights && GA > .9) {
+      if (k0.lights && GA > .9 && !viewMap) {
         const t0 = Math.floor(performance.now() / 500) + k0.i;
         for (let j = 0; j < 3; j++) { const t = .2 + .3 * j, p = proj(x1 + (x2 - x1) * t + nx * 1.5, WALLH - 8, z1 + (z2 - z1) * t + nz * 1.5); if (!p) continue;
           const r = Math.max(1.5, 3.2 * F / p[2]); g.fillStyle = BULBS2[(t0 + j) % 4]; g.beginPath(); g.arc(p[0], p[1], r, 0, 6.2832); g.fill(); }
@@ -948,7 +959,7 @@ function drawChunk2(k0) {
     } else {
       q(0, k0.y1, ROOMW[roomAt(qx, qz).n] || [236,236,246]);
       q(0, 30, [96,68,52]); q(30, 34, [236,228,210]); q(WALLH - 6, WALLH, [236,228,210]);
-      if (k0.lights && GA > .9) {
+      if (k0.lights && GA > .9 && !viewMap) {
         const t0 = Math.floor(performance.now() / 450) + k0.i;
         for (let j = 0; j < 3; j++) { const t = .2 + .3 * j, p = proj(x1 + (x2 - x1) * t, WALLH - 10 + (j % 2) * 2, z1 + (z2 - z1) * t); if (!p) continue;
           const r = Math.max(1.5, 3.5 * F / p[2]); g.fillStyle = BULBS[(t0 + j) % 4]; g.beginPath(); g.arc(p[0], p[1], r, 0, 6.2832); g.fill();
@@ -1044,7 +1055,7 @@ function render() {
     for (const X of [k0.x, k0.x + k0.w]) for (const Z of [k0.z, k0.z + k0.d]) for (const Y of [0, k0.y1]) { const q = tr(X, Y, Z); if (q[2] < NEAR) continue;
       const sx = W/2 + q[0]/q[2]*F, sy = H/2 - q[1]/q[2]*F; if (sx < x0) x0 = sx; if (sx > x1) x1 = sx; if (sy < y0) y0 = sy; if (sy > y1) y1 = sy; }
     const cz = tr(mx, 40, mz)[2];
-    for (const f of foc) if (f.z > cz + 4 && f.sx > x0 - 30 && f.sx < x1 + 30 && f.sy > y0 - 40 && f.sy < y1 + 30) { occ = true; break; }
+    if (!viewMap) for (const f of foc) if (f.z > cz + 4 && f.sx > x0 - 30 && f.sx < x1 + 30 && f.sy > y0 - 40 && f.sy < y1 + 30) { occ = true; break; }
     if (k0.a === undefined) k0.a = 1;
     k0.a += ((occ ? .16 : 1) - k0.a) * Math.min(1, frameDt * 9);
     items.push({d: dist(mx, mz) - 900, f: () => drawChunk(k0)});
